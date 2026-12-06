@@ -104,6 +104,8 @@ jobs:
 
       - name: 100% Function/Line/Branch Coverage & Live Shields Check (GCC)
         if: matrix.cc == 'gcc'
+        env:
+          CC: ${{ matrix.cc }}
         run: |
           set -euo pipefail
           ./scripts/run_coverage.sh
@@ -179,10 +181,10 @@ jobs:
           python3 scripts/update_shields.py --check
 
   # ============================================================================
-  # 3. Windows (MSYS2 / MinGW64 GCC + GnuCOBOL — LLP64 ABI, 10-Era & Examples)
+  # 3. Windows (MSYS2 / UCRT64 GCC + GnuCOBOL — LLP64 ABI, 10-Era & Examples)
   # ============================================================================
   windows-mingw-verify:
-    name: "Windows (MSYS2 MinGW64 + GnuCOBOL) — LLP64 ABI, 10-Era & Examples"
+    name: "Windows (MSYS2 UCRT64 + GnuCOBOL) — LLP64 ABI, 10-Era & Examples"
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -192,21 +194,23 @@ jobs:
       - name: Checkout cobol-serde
         uses: actions/checkout@v7
 
-      - name: Set up MSYS2 MinGW64 C89 & GnuCOBOL toolchain
+      - name: Set up MSYS2 UCRT64 C89 & GnuCOBOL toolchain
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-gnucobol
-            mingw-w64-x86_64-python
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gnucobol
+            mingw-w64-ucrt-x86_64-python
 
       - name: Configure, Build & Run Full CTest Suite (LLP64 C89 + 10-Era + 8 Examples)
         run: |
           set -euo pipefail
+          export PATH="$PATH:/c/Program Files/Git/cmd"
+          command -v git >/dev/null 2>&1 || pacman -S --noconfirm --needed git
           cmake -S . -B build -G Ninja
           cmake --build build -j4
           PATH="$PWD/build/src:$PWD/build:$PATH" COB_LIBRARY_PATH="$PWD/build/src" COB_PRE_LOAD="cobol_serde_ffi" \

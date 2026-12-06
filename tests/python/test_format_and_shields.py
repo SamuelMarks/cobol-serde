@@ -550,6 +550,34 @@ def test_generate_undercovered_and_update_shields(
         ["--root", str(tmp_path), "--cov-dir", str(cov_dir), "--check"]
     ) == int(csrd_py_error.CsrdPyError.OK)
 
+    # Cross-toolchain GCC vs Clang 100% line/branch denominator sync & <100% rejection
+    synced_readme = readme.read_text(encoding="utf-8")
+    gcc_metrics: dict[str, int | float] = {
+        "function_covered": 29,
+        "function_total": 29,
+        "function_percent": 100.0,
+        "line_covered": 120,
+        "line_total": 120,
+        "line_percent": 100.0,
+        "branch_covered": 40,
+        "branch_total": 40,
+        "branch_percent": 100.0,
+    }
+    gcc_rendered = update_shields.update_readme_text(synced_readme, gcc_metrics, True)
+    assert update_shields.shields_are_in_sync(
+        synced_readme, gcc_rendered, gcc_metrics, True
+    )
+    assert not update_shields.shields_are_in_sync(
+        synced_readme, gcc_rendered, gcc_metrics, False
+    )
+    fn_drift_metrics = dict(gcc_metrics, function_covered=30, function_total=30)
+    fn_drift_rendered = update_shields.update_readme_text(
+        synced_readme, fn_drift_metrics, True
+    )
+    assert not update_shields.shields_are_in_sync(
+        synced_readme, fn_drift_rendered, fn_drift_metrics, True
+    )
+
     # __main__ entrypoint for update_shields
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _make_completed(0))
     monkeypatch.setattr(

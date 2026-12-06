@@ -54,6 +54,11 @@ if(GnuCOBOL_FOUND)
           "$<TARGET_FILE:cobol_serde_ffi>"
           "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
         )
+      elseif(MINGW)
+        list(APPEND _cobc_args
+          -L "$<TARGET_LINKER_FILE_DIR:cobol_serde_ffi>"
+          -lcobol_serde_ffi
+        )
       elseif(WIN32)
         list(APPEND _cobc_args
           "$<TARGET_LINKER_FILE:cobol_serde_ffi>"
@@ -201,6 +206,11 @@ if(GnuCOBOL_FOUND)
       list(APPEND _ttools_args
         "$<TARGET_FILE:cobol_serde_ffi>"
         "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+      )
+    elseif(MINGW)
+      list(APPEND _ttools_args
+        -L "$<TARGET_LINKER_FILE_DIR:cobol_serde_ffi>"
+        -lcobol_serde_ffi
       )
     elseif(WIN32)
       list(APPEND _ttools_args

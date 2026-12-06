@@ -333,7 +333,17 @@ def measure_cobol_lib(
         )
 
         cc = os.environ.get("CC", "cc")
-        cc_cmd = [cc, "-c", "-w", "--coverage", "-O0", "-g", "-I", str(tmp_path)]
+        cc_cmd = [
+            cc,
+            "-std=gnu99",
+            "-c",
+            "-w",
+            "--coverage",
+            "-O0",
+            "-g",
+            "-I",
+            str(tmp_path),
+        ]
         for inc_d in cobc_inc:
             cc_cmd.extend(["-I", inc_d])
         cc_cmd.extend([str(gen_c), "-o", str(gen_o)])
@@ -446,7 +456,17 @@ def measure_era_suite(
         subprocess.run(cobc_c_cmd, check=True, cwd=str(tmp_path))
 
         cc = os.environ.get("CC", "cc")
-        cc_cmd = [cc, "-c", "-w", "--coverage", "-O0", "-g", "-I", str(tmp_path)]
+        cc_cmd = [
+            cc,
+            "-std=gnu99",
+            "-c",
+            "-w",
+            "--coverage",
+            "-O0",
+            "-g",
+            "-I",
+            str(tmp_path),
+        ]
         for inc_d in cobc_inc:
             cc_cmd.extend(["-I", inc_d])
         cc_cmd.extend([str(gen_c), "-o", str(gen_o)])

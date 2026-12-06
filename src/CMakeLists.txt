@@ -41,6 +41,9 @@ target_compile_options(cobol_serde_c PRIVATE ${COBOL_SERDE_STRICT_OPTIONS} ${COB
 if(COBOL_SERDE_INSTR_LINK_FLAGS)
   target_link_options(cobol_serde_c PUBLIC ${COBOL_SERDE_INSTR_LINK_FLAGS})
 endif()
+if(MINGW AND BUILD_SHARED_LIBS)
+  target_link_options(cobol_serde_c PRIVATE "-Wl,--export-all-symbols")
+endif()
 
 # Self-contained shared FFI library for direct GnuCOBOL cobc linking & COB_PRE_LOAD
 add_library(cobol_serde_ffi SHARED ${COBOL_SERDE_C_SOURCES})
@@ -49,6 +52,12 @@ set_target_properties(cobol_serde_ffi PROPERTIES
   WINDOWS_EXPORT_ALL_SYMBOLS ON
   INSTALL_RPATH "@loader_path;$ORIGIN"
 )
+if(WIN32)
+  set_target_properties(cobol_serde_ffi PROPERTIES PREFIX "")
+endif()
+if(MINGW)
+  target_link_options(cobol_serde_ffi PRIVATE "-Wl,--export-all-symbols")
+endif()
 target_include_directories(cobol_serde_ffi
   PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
@@ -120,6 +129,11 @@ if(GnuCOBOL_FOUND)
           list(APPEND _tool_args
             "$<TARGET_FILE:cobol_serde_ffi>"
             "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
+          )
+        elseif(MINGW)
+          list(APPEND _tool_args
+            -L "$<TARGET_LINKER_FILE_DIR:cobol_serde_ffi>"
+            -lcobol_serde_ffi
           )
         elseif(WIN32)
           list(APPEND _tool_args

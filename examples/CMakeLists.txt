@@ -16,6 +16,11 @@ if(GnuCOBOL_FOUND)
           "$<TARGET_FILE:cobol_serde_ffi>"
           "-Q" "-Wl,-rpath,$<TARGET_FILE_DIR:cobol_serde_ffi>"
         )
+      elseif(MINGW)
+        list(APPEND _ex_args
+          -L "$<TARGET_LINKER_FILE_DIR:cobol_serde_ffi>"
+          -lcobol_serde_ffi
+        )
       elseif(WIN32)
         list(APPEND _ex_args
           "$<TARGET_LINKER_FILE:cobol_serde_ffi>"

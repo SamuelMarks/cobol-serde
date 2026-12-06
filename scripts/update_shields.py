@@ -190,6 +190,55 @@ def update_readme_text(
     return updated
 
 
+def shields_are_in_sync(
+    old_text: str, new_text: str, metrics: dict[str, int | float], doc_ok: bool
+) -> bool:
+    """Check whether ``README.md`` shields match live coverage across GCC and Clang.
+
+    GCC ``gcov`` and Clang ``llvm-cov`` emit slightly different C89 basic-block line
+    and CFG branch denominators on identical source code, whereas 100% pass status
+    and exact function counts match across toolchains.
+
+    Args:
+        old_text: Existing ``README.md`` text on disk.
+        new_text: Freshly rendered ``README.md`` text from ``update_readme_text``.
+        metrics: Live C89 + COBOL + Python coverage dictionary.
+        doc_ok: Whether 100.00% documentation coverage succeeded.
+
+    Returns:
+        ``True`` if ``README.md`` shields are in sync, ``False`` on any drift.
+    """
+    if old_text == new_text:
+        return True
+
+    fc, ft = int(metrics["function_covered"]), int(metrics["function_total"])
+    lc, lt = int(metrics["line_covered"]), int(metrics["line_total"])
+    bc, bt = int(metrics["branch_covered"]), int(metrics["branch_total"])
+    if not (
+        doc_ok and ft > 0 and fc == ft and lt > 0 and lc == lt and bt > 0 and bc == bt
+    ):
+        return False
+
+    normalized = re.sub(
+        r"(line%20coverage-100%25%20\()(\d+)%2F\2(\)-brightgreen)",
+        rf"\g<1>{lc}%2F{lt}\g<3>",
+        old_text,
+    )
+    normalized = re.sub(
+        r"(branch%20coverage-100%25%20\()(\d+)%2F\2(\)-brightgreen)",
+        rf"\g<1>{bc}%2F{bt}\g<3>",
+        normalized,
+    )
+    normalized = re.sub(
+        r"(\*\*100\.0% test coverage\*\* \(function `"
+        rf"{fc}/{ft}"
+        r"`, line `)(\d+)/\2(`, branch `)(\d+)/\4(`\))",
+        rf"\g<1>{lc}/{lt}\g<3>{bc}/{bt}\g<5>",
+        normalized,
+    )
+    return normalized == new_text
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     """Parse command-line options for ``update_shields.py``.
 
@@ -250,7 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     new_text = update_readme_text(old_text, metrics, doc_ok)
 
     if args.check:
-        if old_text != new_text:
+        if not shields_are_in_sync(old_text, new_text, metrics, doc_ok):
             print(
                 "FAIL: README.md coverage/doc shields are stale; run python3 scripts/update_shields.py.",
                 file=sys.stderr,
