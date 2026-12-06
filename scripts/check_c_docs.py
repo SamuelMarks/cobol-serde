@@ -13,6 +13,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -62,7 +63,8 @@ def main() -> int:
         ``0`` on 100.00% doc coverage, ``1`` on any missing documentation.
     """
     os.chdir(REPO_ROOT)
-    (REPO_ROOT / "build" / "doxygen").mkdir(parents=True, exist_ok=True)
+    doxy_dir = REPO_ROOT / "build" / "doxygen"
+    doxy_dir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
         ["doxygen", "Doxyfile.in"],
         cwd=str(REPO_ROOT),
@@ -70,6 +72,16 @@ def main() -> int:
         text=True,
         check=False,
     )
+    if proc.returncode < 0:
+        shutil.rmtree(doxy_dir, ignore_errors=True)
+        doxy_dir.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.run(
+            ["doxygen", "Doxyfile.in"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     if proc.returncode != 0:
         sys.stderr.write("[C-DOC] Doxygen failed with warnings/errors:\n")
         sys.stderr.write(proc.stdout + proc.stderr)

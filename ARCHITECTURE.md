@@ -2,8 +2,8 @@
 
 `cobol-serde` is designed around four strict architectural invariants:
 
-1. **Connectionless Pure Codec Boundary**: Zero `parson` dependency and zero database-driver linkage (`libpq`, `sqlite3`, `mysqlclient`, `odbc`, `db2cli` are never linked). All JSON DOM, reflection, Copybook/`DCLGEN` wire layout, `COMP-3`/Zoned/EBCDIC transcoding, level-`88` enum mapping, and multi-dialect SQL synthesis execute purely in memory over [`../cdd-c`](../cdd-c) (`c_cdd`).
-2. **Single Shared `c_cdd` ABI Across the COBOL Ecosystem**: `CMakeLists.txt` guards `../cdd-c` inclusion with `if(NOT TARGET c_cdd)` while isolating sanitizer/coverage/shared flags, enabling `cobol-serde`, `../cobol-abstract-http`, `../cobol-orm`, and `../cobol-rest-framework` to link into a single process with zero duplicate symbols.
+1. **Connectionless Pure Codec Boundary**: Zero `parson` dependency and zero database-driver linkage (`libpq`, `sqlite3`, `mysqlclient`, `odbc`, `db2cli` are never linked). All JSON DOM, reflection, Copybook/`DCLGEN` wire layout, `COMP-3`/Zoned/EBCDIC transcoding, level-`88` enum mapping, and multi-dialect SQL synthesis execute purely in memory over [`cdd-c`](https://github.com/SamuelMarks/cdd-c) (`c_cdd`).
+2. **Single Shared `c_cdd` ABI Across the COBOL Ecosystem**: `CMakeLists.txt` guards `cdd-c` inclusion (`FetchContent` by default, or `COBOL_SERDE_CDD_C_DIR` override) with `if(NOT TARGET c_cdd)` while isolating sanitizer/coverage/shared flags, enabling `cobol-serde`, [`cobol-abstract-http`](https://github.com/SamuelMarks/cobol-abstract-http), [`cobol-orm`](https://github.com/SamuelMarks/cobol-orm), and `cobol-rest-framework` to link into a single process with zero duplicate symbols.
 3. **Universal 10-Standard COBOL Reach (`1960`–`2023`)**: Modern dialects (`COBOL-2002`..`COBOL-2023`, IBM Enterprise, Micro Focus) use direct `USAGE POINTER` handles, while pre-pointer dialects (`COBOL-60`..`COBOL-85`) use a 256-slot generation-counted registry over either a 1088-byte binary `COMMAREA`, an endian-independent 1152-byte pure ASCII `USAGE DISPLAY` block (`CSRD-DISP-CA`), or a `COBOL-60` `COMMON` storage `PERFORM` bridge.
 4. **Zero-Panic Strong Typing**: Every C89 function returns `cobol_serde_error_t` marked `COBOL_SERDE_NO_DISCARD`, every handle is a distinct incomplete C struct stamped with a 32-bit magic constant and monotonic 32-bit generation ID, and every COBOL SDK subprogram validates 8-byte envelope tags before dereferencing pointers.
 
@@ -28,7 +28,7 @@ flowchart TD
 
 | Layer | Directories | Responsibilities |
 | :--- | :--- | :--- |
-| **Layer 1: `c_cdd` Engine** | `../cdd-c/include/c_cdd/` | RFC 8259 JSON DOM, RFC 8785 JCS, NDJSON, RFC 6901 Pointer, RFC 9535 JSONPath, RFC 7396/6902 Patch, Draft 2020-12 Schema, Push parser, and struct/enum RTTI (`cdd_type_info`, `cdd_enum_info`). |
+| **Layer 1: `c_cdd` Engine** | `build/_deps/c_cdd-src/include/c_cdd/` | RFC 8259 JSON DOM, RFC 8785 JCS, NDJSON, RFC 6901 Pointer, RFC 9535 JSONPath, RFC 7396/6902 Patch, Draft 2020-12 Schema, Push parser, and struct/enum RTTI (`cdd_type_info`, `cdd_enum_info`). |
 | **Layer 2: ISO C89 FFI Facade** | [`include/`](include/), [`src/`](src/) | 263 `COBOL_SERDE_NO_DISCARD` C89 functions (Modules A–M), 9 magic+generation handle types, 38-digit decimal + `COMP-3`/Zoned/`COMP` codecs, UTF-8/UTF-16/EBCDIC transcoders, Copybook/`DCLGEN` parser, connectionless SQL engine, zero-copy C89 interop, and legacy dispatchers. |
 | **Layer 3: Generated Bindings** | [`ffi/`](ffi/), [`generated/`](generated/), [`src/generated/`](src/generated/) | Lossless `libclang` IR (`ffi/cobol_serde_ffi.json`) -> `cdd-c bind -l cobol --generate-tests` -> Free & Fixed-80 Copybooks, 1:1 `CALL` wrappers, Doxygen-complete C89 shims, and `BYTE-LENGTH == sizeof` ABI tests. |
 | **Layer 4: COBOL SDK & Era Bridges** | [`copybooks/`](copybooks/), [`cobol/`](cobol/) | 86 public `CSRD-*` subprograms (plus 4 internal handle/error helpers) compiled in both `-free` and `-fixed`, `01 CSRD-ERROR` envelope, ISO-2002 OO classes (`CsrdJson`, `CsrdRecordCodec`, `CsrdEnumCodec`, `CsrdSqlCodec`), and `COBOL-60`..`COBOL-2023` dialect adapters. |
@@ -37,9 +37,9 @@ flowchart TD
 
 ## 2. Cross-Repository Interop Contracts
 
-### 2.1 Zero-Copy `JSON_Value *` Handoff with `../cobol-rest-framework`
+### 2.1 Zero-Copy `JSON_Value *` Handoff with `cobol-rest-framework`
 
-When `../cobol-rest-framework` (wrapping `../c-rest-framework`) parses an incoming HTTP JSON body into a `JSON_Value *` (`c_rest_request_parse_json`), re-serializing to text just to cross into COBOL would waste CPU and allocations. Module L ([`src/cobol_serde_interop.c`](src/cobol_serde_interop.c)) eliminates all copying:
+When `cobol-rest-framework` (wrapping `c-rest-framework`) parses an incoming HTTP JSON body into a `JSON_Value *` (`c_rest_request_parse_json`), re-serializing to text just to cross into COBOL would waste CPU and allocations. Module L ([`src/cobol_serde_interop.c`](src/cobol_serde_interop.c)) eliminates all copying:
 
 | Function | Ownership Semantics | Typical Caller |
 | :--- | :--- | :--- |
@@ -49,7 +49,7 @@ When `../cobol-rest-framework` (wrapping `../c-rest-framework`) parses an incomi
 | `cobol_serde_borrow_cdd_type_info(type_hdl, &ti_ptr)` | Borrows `const struct cdd_type_info *` synthesized from a COBOL Copybook. | OpenAPI 3.2 route schema generator. |
 | `cobol_serde_borrow_cdd_enum_info(enm_hdl, &ei_ptr)` | Borrows `const struct cdd_enum_info *` synthesized from COBOL level-`88` items. | Path/query parameter enum validator. |
 
-### 2.2 Connectionless Boundary with `../cobol-orm`
+### 2.2 Connectionless Boundary with `cobol-orm`
 
 `cobol-serde` never opens sockets or links database client libraries. Instead, Module K ([`src/cobol_serde_sql.c`](src/cobol_serde_sql.c)) exposes three driver-agnostic C89/COBOL bridge handles:
 

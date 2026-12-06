@@ -75,7 +75,7 @@ All wire conversions are governed by `cobol_serde_wire_opts_t` (`01 CSRD-WIRE-OP
 
 ---
 
-## 5. Interop Workflow with `../cobol-orm`
+## 5. Interop Workflow with `cobol-orm`
 
 Because `cobol_serde_sql_row_t`, `cobol_serde_sql_rowset_t`, and `cobol_serde_sql_params_t` carry zero database-driver headers:
 

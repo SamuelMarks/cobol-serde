@@ -6,7 +6,7 @@
 
 ## 1. Unified Allocator Routing (`src/cobol_serde_alloc.c`)
 
-100% of heap allocations across `cobol-serde` and `../cdd-c`'s `json_dom` engine route through a single unified hook pair:
+100% of heap allocations across `cobol-serde` and `cdd-c`'s `json_dom` engine route through a single unified hook pair:
 
 1. `csrd_malloc`, `csrd_calloc`, `csrd_realloc`, `csrd_strdup`, `csrd_strndup`, and `csrd_free` delegate directly to `c_cdd_do_malloc` / `c_cdd_do_calloc` / `c_cdd_do_realloc` / `c_cdd_do_free`.
 2. On first entry (`csrd_ensure_alloc_hooks`), `cobol-serde` registers `csrd_json_malloc_cb` and `csrd_json_free_cb` via `cdd_json_set_allocation_functions`, routing every internal `JSON_Value`, `JSON_Object`, `JSON_Array`, and JCS/Schema temporary allocation through `c_cdd_do_malloc`.

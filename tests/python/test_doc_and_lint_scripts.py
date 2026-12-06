@@ -73,9 +73,13 @@ def test_check_c_docs_all_branches(
 
     monkeypatch.setattr(check_c_docs, "REPO_ROOT", tmp_path)
 
-    # Doxygen non-zero exit
+    # Doxygen non-zero exit and signal-crash clean retry
     monkeypatch.setattr(
         subprocess, "run", lambda *a, **kw: _make_completed(1, stderr="doxy fail")
+    )
+    assert check_c_docs.main() == 1
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: _make_completed(-10, stderr="")
     )
     assert check_c_docs.main() == 1
 
@@ -542,8 +546,13 @@ def test_clang_ast_linters_all_branches(
         )
         os.chdir(REPO_ROOT)
 
-        # Simulate xcrun failure on darwin
+        # Simulate xcrun success and failure on darwin
         monkeypatch.setattr(sys, "platform", "darwin")
+        monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: str(tmp_path))
+        args_mac = check_enum_returns_clang.build_parse_args(
+            str(c_good), ["-x", "c"], None
+        )
+        assert "-isysroot" in args_mac
         monkeypatch.setattr(
             subprocess,
             "check_output",

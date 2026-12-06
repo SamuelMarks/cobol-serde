@@ -4,7 +4,7 @@
  * all 6 dialects (`SQLITE`, `POSTGRES`, `MYSQL`, `DB2`, `ODBC`, `ANSI`), all 4
  * parameter modes (`INLINE`, `QMARK`, `DOLLAR`, `COLON`), all 11 scalar kinds,
  * DDL <-> Copybook (`FREE`, `FIXED`, `DCLGEN`), `INSERT`/`UPSERT`/`UPDATE`/
- * `SELECT`, `VALUES` & `ARRAY[...]`/`'{...}'` parsers, and `sql_row_t` /
+ * `SELECT`, `VALUES` & `ARRAY[...]` / brace-list parsers, and `sql_row_t` /
  * `sql_rowset_t` / `sql_params_t` handles & error guards.
  * @defgroup cobol_serde_tests_sql Connectionless SQL Serde Suite
  * @{
@@ -549,7 +549,7 @@ static int test_sql_handles_rows_rowsets_and_params(void) {
 /**
  * @brief Tests identifier quoting, all 11 scalar kinds to/from SQL literals &
  * rows, `IN (...)` lists across all parameter modes, and PostgreSQL
- * `ARRAY[...]` / `'{...}'` roundtrips & error paths.
+ * `ARRAY[...]` / brace-list roundtrips & error paths.
  * @return `0` on success, non-zero on failure.
  */
 static int test_sql_scalars_and_scalar_arrays(void) {
@@ -1762,6 +1762,19 @@ static int test_sql_records_ddl_and_rowsets(void) {
   CSRD_CHECK(cobol_serde_type_free(th_ro) == COBOL_SERDE_OK);
   CSRD_CHECK(cobol_serde_type_free(th_rich) == COBOL_SERDE_OK);
   CSRD_CHECK(cobol_serde_type_free(th) == COBOL_SERDE_OK);
+  {
+    cobol_serde_u8_t sbuf[8];
+    cobol_serde_u32_t qlen = 0u;
+    cobol_serde_i32_t is_null_flag = 0;
+    memset(sbuf, 'A', sizeof(sbuf));
+    CSRD_CHECK(cobol_serde_sql_scalar_from_literal(
+                   "NULLX", 5u, COBOL_SERDE_SCALAR_BOOL, 1u, 0u, 0, NULL, sbuf,
+                   1u, &is_null_flag) == COBOL_SERDE_ERR_SQL_SYNTAX);
+    CSRD_CHECK(cobol_serde_sql_scalar_arr_to_pg_array(
+                   COBOL_SERDE_SCALAR_STR, sbuf, 4u, 2u, 0u, 0u, 0, 0, NULL,
+                   NULL, 0u, &qlen) == COBOL_SERDE_ERR_TRUNCATION &&
+               qlen > 0u);
+  }
   return 0;
 }
 

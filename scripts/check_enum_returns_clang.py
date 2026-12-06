@@ -205,6 +205,8 @@ def build_parse_args(
         "src",
         "src/generated",
         "tools",
+        "build/_deps/c_cdd-src/include",
+        "build/_deps/c_cdd-src/src",
         "../cdd-c/include",
         "../cdd-c/src",
     ):

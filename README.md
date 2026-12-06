@@ -3,12 +3,12 @@
 [![C89 Strict](https://img.shields.io/badge/C-ISO%20C89%20pedantic-blue)](#quality-gates--verification)
 [![COBOL Standards](https://img.shields.io/badge/COBOL-60%20..%202023%20(10%2F10)-brightgreen)](#10-standard-cobol-compatibility-matrix)
 [![Doc Coverage](https://img.shields.io/badge/doc%20coverage-100%25-brightgreen)](#quality-gates--verification)
-[![Line Coverage](https://img.shields.io/badge/line%20coverage-100%25%20(13842%2F13842)-brightgreen)](#quality-gates--verification)
-[![Branch Coverage](https://img.shields.io/badge/branch%20coverage-100%25%20(7378%2F7378)-brightgreen)](#quality-gates--verification)
-[![Function Coverage](https://img.shields.io/badge/function%20coverage-100%25%20(866%2F866)-brightgreen)](#quality-gates--verification)
+[![Line Coverage](https://img.shields.io/badge/line%20coverage-100%25%20(13870%2F13870)-brightgreen)](#quality-gates--verification)
+[![Branch Coverage](https://img.shields.io/badge/branch%20coverage-100%25%20(7388%2F7388)-brightgreen)](#quality-gates--verification)
+[![Function Coverage](https://img.shields.io/badge/function%20coverage-100%25%20(867%2F867)-brightgreen)](#quality-gates--verification)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue)](#license)
 
-**`cobol-serde`** is a connectionless, zero-panic, strongly-typed multi-standard COBOL serialization and deserialization FFI & SDK built over [`cdd-c`](../cdd-c) (`c_cdd`: `json_dom.h` + `reflect.h`) spanning **all 10 historical and modern COBOL standards (`COBOL-60` through `COBOL-2023`)**, plus strict **IBM Enterprise COBOL** (`-std=ibm-strict`) and **Micro Focus** (`-std=mf-strict`) profiles.
+**`cobol-serde`** is a connectionless, zero-panic, strongly-typed multi-standard COBOL serialization and deserialization FFI & SDK built over [`cdd-c`](https://github.com/SamuelMarks/cdd-c) (`c_cdd`: `json_dom.h` + `reflect.h`) spanning **all 10 historical and modern COBOL standards (`COBOL-60` through `COBOL-2023`)**, plus strict **IBM Enterprise COBOL** (`-std=ibm-strict`) and **Micro Focus** (`-std=mf-strict`) profiles.
 
 It provides unified, lossless wire codecs across **JSON**, **COBOL Copybook / `01` Record / `TYPEDEF` / `CLASS-ID` / Form-Urlencoded**, **Enum & Level-`88` Conditions**, and **Connectionless Multi-Dialect SQL**, with zero `parson` dependency and zero database-driver linkage.
 
@@ -30,24 +30,24 @@ It provides unified, lossless wire codecs across **JSON**, **COBOL Copybook / `0
 
 ## Ecosystem Architecture & DAG
 
-`cobol-serde` wraps `../cdd-c` target `c_cdd` (`if(NOT TARGET c_cdd)` deduplicated) so it composes into a single unified CMake superbuild and in-memory ABI alongside [`../cobol-abstract-http`](../cobol-abstract-http), [`../cobol-orm`](../cobol-orm), and [`../cobol-rest-framework`](../cobol-rest-framework):
+`cobol-serde` wraps [`cdd-c`](https://github.com/SamuelMarks/cdd-c) target `c_cdd` (`if(NOT TARGET c_cdd)` deduplicated; fetched automatically via CMake `FetchContent` when built standalone) and composes cleanly into a single in-memory ABI alongside [`cobol-abstract-http`](https://github.com/SamuelMarks/cobol-abstract-http), [`cobol-orm`](https://github.com/SamuelMarks/cobol-orm), and `cobol-rest-framework`:
 
 ```text
-                       ../cdd-c (Target: c_cdd — json_dom.h + reflect.h)
+                         cdd-c (Target: c_cdd — json_dom.h + reflect.h)
                          /                     |                      \
                         v                      v                       v
-              ../cobol-serde        ../cobol-abstract-http       ../cobol-orm
+                cobol-serde          cobol-abstract-http           cobol-orm
               (Connectionless        (HTTP/1.1-3, OAuth2,        (Live DB Drivers,
                JSON, Record,          WS, SSE, Modalities)        Pools, TX, Migs;
                Enum & SQL Serde)                                  interops w/ serde)
                         \                      |                      /
                          \                     v                     /
-                          -------> ../cobol-rest-framework <--------
-                                   (Wraps ../c-rest-framework)
+                          ---------> cobol-rest-framework <----------
+                                     (Wraps c-rest-framework)
 ```
 
-- **Zero-Copy REST Handoff (`../cobol-rest-framework`)**: Borrowed (`take_ownership = 0`) and owned (`take_ownership = 1`) `JSON_Value *` handle wrapping (`cobol_serde_wrap_raw_json`, `cobol_serde_borrow_raw_json`, `cobol_serde_take_raw_json`) exchanges parsed JSON DOM trees, `application/x-www-form-urlencoded` bodies, query/path enums, and Draft 2020-12 / OpenAPI 3.2 schemas without re-serializing strings.
-- **Connectionless ORM Boundary (`../cobol-orm`)**: `cobol-serde` owns all pure data codecs, Copybook/`DCLGEN` reflection, `COMP-3`/Zoned/EBCDIC transcoding, SQL DDL/DML text generation, and driver-agnostic `cobol_serde_sql_row_t` / `sql_rowset_t` / `sql_params_t` containers, while live database connections, pools, transactions, and migrations live cleanly in `../cobol-orm`.
+- **Zero-Copy REST Handoff (`cobol-rest-framework`)**: Borrowed (`take_ownership = 0`) and owned (`take_ownership = 1`) `JSON_Value *` handle wrapping (`cobol_serde_wrap_raw_json`, `cobol_serde_borrow_raw_json`, `cobol_serde_take_raw_json`) exchanges parsed JSON DOM trees, `application/x-www-form-urlencoded` bodies, query/path enums, and Draft 2020-12 / OpenAPI 3.2 schemas without re-serializing strings.
+- **Connectionless ORM Boundary (`cobol-orm`)**: `cobol-serde` owns all pure data codecs, Copybook/`DCLGEN` reflection, `COMP-3`/Zoned/EBCDIC transcoding, SQL DDL/DML text generation, and driver-agnostic `cobol_serde_sql_row_t` / `sql_rowset_t` / `sql_params_t` containers, while live database connections, pools, transactions, and migrations live cleanly in `cobol-orm`.
 
 ---
 
@@ -157,7 +157,7 @@ All 8 runnable examples (4 Free-format + 4 strict 72-column Fixed-80) are built 
 
 | Option | Default | Description |
 | :--- | :---: | :--- |
-| `COBOL_SERDE_CDD_C_DIR` | `../cdd-c` | Path to local `cdd-c` checkout (falls back to `FetchContent` when absent) |
+| `COBOL_SERDE_CDD_C_DIR` | `""` | Optional path to local `cdd-c` checkout (defaults to standalone CMake `FetchContent`) |
 | `COBOL_SERDE_BUILD_TESTS` | `ON` | Build C89 unit/ABI/OOM suites and GnuCOBOL Free/Fixed/10-Era test targets |
 | `COBOL_SERDE_BUILD_EXAMPLES` | `ON` | Build all 8 Free-format and Fixed-80 runnable COBOL examples |
 | `COBOL_SERDE_BUILD_FREE` | `ON` | Compile Free-format COBOL SDK module (`cobol_serde_lib_free.o`) and suites |
@@ -170,7 +170,7 @@ All 8 runnable examples (4 Free-format + 4 strict 72-column Fixed-80) are built 
 
 ## Quality Gates & Verification
 
-- **100.0% test coverage** (function `866/866`, line `13842/13842`, branch `7378/7378`) enforced across C89 (`src/*.c`, `src/generated/*.c` via `gcovr` + deterministic OOM fault-injection countdowns), COBOL (`csrd-inst` + `csrd-cov-check` + `scripts/check_cobol_coverage.py` across SDK, Tools, and all 10 COBOL standards), and Python (`pytest` + `coverage.py --branch --fail-under=100` across `scripts/*.py`).
+- **100.0% test coverage** (function `867/867`, line `13870/13870`, branch `7388/7388`) enforced across C89 (`src/*.c`, `src/generated/*.c` via `gcovr` + deterministic OOM fault-injection countdowns), COBOL (`csrd-inst` + `csrd-cov-check` + `scripts/check_cobol_coverage.py` across SDK, Tools, and all 10 COBOL standards), and Python (`pytest` + `coverage.py --branch --fail-under=100` across `scripts/*.py`).
 - **100.0% documentation coverage** (`arg`, `function`, `class`, `file`, `module`) enforced via `Doxygen` (`WARN_AS_ERROR = YES`), `scripts/check_c_docs.py`, `scripts/check_py_docs.py`, `bin/csrd-doc-check`, and `scripts/check_cobol_docs.py`.
 - **Strong Typing & Zero Panics**: Single unified `cobol_serde_error_t` <-> `01 CSRD-ERROR` enum, `COBOL_SERDE_NO_DISCARD` on 100% of C functions (`check_enum_returns_clang.py` + `check_no_discard_void_clang.py`), 9 magic+generation handle types (`bin/csrd-type-check`), and zero `STOP RUN` / `abort()` / `exit()` library panics (`bin/csrd-lint`).
 

@@ -57,7 +57,9 @@ set(CDD_SQLITE "OFF" CACHE STRING "Disable SQLite in cdd-c (connectionless)" FOR
 set(CDD_MYSQL "OFF" CACHE STRING "Disable MySQL in cdd-c (connectionless)" FORCE)
 
 set(COBOL_SERDE_CDD_C_DIR "" CACHE PATH "Optional local path to cdd-c repository")
-if(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../cdd-c/CMakeLists.txt")
+if(NOT COBOL_SERDE_CDD_C_DIR AND DEFINED ENV{COBOL_SERDE_CDD_C_DIR} AND EXISTS "$ENV{COBOL_SERDE_CDD_C_DIR}/CMakeLists.txt")
+  set(COBOL_SERDE_CDD_C_DIR "$ENV{COBOL_SERDE_CDD_C_DIR}")
+elseif(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../cdd-c/CMakeLists.txt")
   get_filename_component(_csrd_cdd_real "${CMAKE_CURRENT_LIST_DIR}/../cdd-c" REALPATH)
   set(COBOL_SERDE_CDD_C_DIR "${_csrd_cdd_real}")
 endif()
@@ -69,15 +71,37 @@ if(NOT TARGET c_cdd)
       "${CMAKE_BINARY_DIR}/cdd-c"
       EXCLUDE_FROM_ALL
     )
-  else()
+  elseif(CMAKE_VERSION VERSION_GREATER_EQUAL "3.28")
+    set(CDD_DEPS "FETCHCONTENT" CACHE STRING "Fetch cdd-c dependencies via FetchContent" FORCE)
     FetchContent_Declare(
       c_cdd
       GIT_REPOSITORY https://github.com/SamuelMarks/cdd-c.git
       GIT_TAG master
+      GIT_SHALLOW TRUE
+      EXCLUDE_FROM_ALL
     )
     FetchContent_MakeAvailable(c_cdd)
+  else()
+    set(CDD_DEPS "FETCHCONTENT" CACHE STRING "Fetch cdd-c dependencies via FetchContent" FORCE)
+    FetchContent_Declare(
+      c_cdd
+      GIT_REPOSITORY https://github.com/SamuelMarks/cdd-c.git
+      GIT_TAG master
+      GIT_SHALLOW TRUE
+    )
+    FetchContent_GetProperties(c_cdd)
+    if(NOT c_cdd_POPULATED)
+      FetchContent_Populate(c_cdd)
+      add_subdirectory("${c_cdd_SOURCE_DIR}" "${c_cdd_BINARY_DIR}" EXCLUDE_FROM_ALL)
+    endif()
   endif()
 endif()
+
+foreach(_cdd_flag_tgt c_cdd_internal_flags c_str_span_compiler_flags)
+  if(TARGET ${_cdd_flag_tgt})
+    target_compile_options(${_cdd_flag_tgt} INTERFACE $<$<NOT:$<C_COMPILER_ID:MSVC>>:-Wno-error>)
+  endif()
+endforeach()
 
 set(BUILD_TESTING "${_csrd_old_build_testing}")
 set(BUILD_SHARED_LIBS "${_csrd_old_shared_libs}")

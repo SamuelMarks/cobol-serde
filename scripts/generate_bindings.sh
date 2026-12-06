@@ -8,21 +8,38 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_DIR="${BUILD_DIR:-build}"
+JOBS="${JOBS:-4}"
 CHECK_MODE=0
 if [ "${1:-}" = "--check" ]; then
   CHECK_MODE=1
 fi
 
+find_built_cdd_c() {
+  local bdir="$1"
+  if [ -d "$bdir" ]; then
+    find "$bdir" -type f \( -name 'cdd-c' -o -name 'cdd-c.exe' \) -perm -111 2>/dev/null | head -n 1
+  fi
+}
+
 CDD_BIN="${COBOL_SERDE_CDD_C_BIN:-}"
 if [ -z "$CDD_BIN" ]; then
-  if [ -x "$ROOT_DIR/../cdd-c/bin/cdd-c" ]; then
-    CDD_BIN="$ROOT_DIR/../cdd-c/bin/cdd-c"
-  elif command -v cdd-c >/dev/null 2>&1; then
-    CDD_BIN="$(command -v cdd-c)"
-  else
-    echo "Error: cdd-c binary not found (set COBOL_SERDE_CDD_C_BIN or build ../cdd-c)" >&2
-    exit 1
-  fi
+  CDD_BIN="$(find_built_cdd_c "$ROOT_DIR/$BUILD_DIR")"
+fi
+if [ -z "$CDD_BIN" ] && [ -x "$ROOT_DIR/../cdd-c/bin/cdd-c" ]; then
+  CDD_BIN="$ROOT_DIR/../cdd-c/bin/cdd-c"
+fi
+if [ -z "$CDD_BIN" ] && command -v cdd-c >/dev/null 2>&1; then
+  CDD_BIN="$(command -v cdd-c)"
+fi
+if [ -z "$CDD_BIN" ]; then
+  cmake -S "$ROOT_DIR" -B "$ROOT_DIR/$BUILD_DIR"
+  cmake --build "$ROOT_DIR/$BUILD_DIR" --target cdd-c -j"$JOBS"
+  CDD_BIN="$(find_built_cdd_c "$ROOT_DIR/$BUILD_DIR")"
+fi
+if [ -z "$CDD_BIN" ] || [ ! -x "$CDD_BIN" ]; then
+  echo "Error: cdd-c binary not found (set COBOL_SERDE_CDD_C_BIN or check CMake cdd-c target)" >&2
+  exit 1
 fi
 
 WORK_DIR="$ROOT_DIR"

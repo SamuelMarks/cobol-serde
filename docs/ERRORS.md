@@ -6,7 +6,7 @@
 
 ## 1. Complete 33-Variant Error Table (`0..32`)
 
-Codes `0..7` align 1:1 with upstream `cdd_c_error_t` (`../cdd-c/include/cdd_c_error.h`), while `8..32` provide fine-grained domain diagnostics:
+Codes `0..7` align 1:1 with upstream `cdd_c_error_t` (`c_cdd`: `cdd_c_error.h`), while `8..32` provide fine-grained domain diagnostics:
 
 | Value | C89 `cobol_serde_error_t` | COBOL `01 CSRD-ERROR` Level-`88` | Meaning & Typical Trigger |
 | :---: | :--- | :--- | :--- |
