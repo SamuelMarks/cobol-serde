@@ -62,6 +62,9 @@ if(NOT COBOL_SERDE_CDD_C_DIR AND DEFINED ENV{COBOL_SERDE_CDD_C_DIR} AND EXISTS "
 elseif(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../cdd-c/CMakeLists.txt")
   get_filename_component(_csrd_cdd_real "${CMAKE_CURRENT_LIST_DIR}/../cdd-c" REALPATH)
   set(COBOL_SERDE_CDD_C_DIR "${_csrd_cdd_real}")
+elseif(NOT COBOL_SERDE_CDD_C_DIR AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../cdd-c/CMakeLists.txt")
+  get_filename_component(_csrd_cdd_real "${CMAKE_CURRENT_LIST_DIR}/../../cdd-c" REALPATH)
+  set(COBOL_SERDE_CDD_C_DIR "${_csrd_cdd_real}")
 endif()
 
 if(NOT TARGET c_cdd)
@@ -173,7 +176,7 @@ if(GnuCOBOL_FOUND)
     "-fsyntax-only;-fixed;-std=ibm-strict"
     "-fsyntax-only;-fixed;-std=mf-strict")
     execute_process(
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" ${_probe_set} "${_csrd_probe_cbl}"
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" ${_probe_set} "${_csrd_probe_cbl}"
       RESULT_VARIABLE _probe_rc
       OUTPUT_QUIET
       ERROR_VARIABLE _probe_err

@@ -8,10 +8,13 @@ compatible with IBM Enterprise COBOL, Micro Focus, and GnuCOBOL -fixed, and
 verifies strict 72/80-column margin compliance.
 """
 
+from __future__ import annotations
+
 import argparse
 import os
 import re
 import sys
+from collections.abc import Iterable
 
 AREA_A_RE = re.compile(
     r"^(IDENTIFICATION\s+DIVISION|ENVIRONMENT\s+DIVISION|DATA\s+DIVISION|"
@@ -41,7 +44,7 @@ VERBS_WITH_PERIOD = {
 }
 
 
-def wrap_comment(text):
+def wrap_comment(text: str) -> list[str]:
     """Wrap comment text into col-7 '*' fixed-format lines (<= 72 chars).
 
     Args:
@@ -53,7 +56,7 @@ def wrap_comment(text):
     text = text.strip()
     if not text:
         return ["      *"]
-    out = []
+    out: list[str] = []
     max_body = 64  # cols 8..72 -> "      * " is 8 chars, leaving 64 chars
     words = text.split()
     cur = ""
@@ -69,7 +72,7 @@ def wrap_comment(text):
     return out
 
 
-def wrap_code_line(indent_col, text):
+def wrap_code_line(indent_col: int, text: str) -> list[str]:
     """Wrap a COBOL statement cleanly within columns [indent_col..72].
 
     Args:
@@ -84,9 +87,9 @@ def wrap_code_line(indent_col, text):
     if indent_col + len(text) <= max_col:
         return [prefix + text]
 
-    tokens = []
+    tokens: list[str] = []
     cur = ""
-    in_q = None
+    in_q: str | None = None
     for ch in text:
         if in_q:
             cur += ch
@@ -105,7 +108,7 @@ def wrap_code_line(indent_col, text):
     if cur:
         tokens.append(cur)
 
-    lines = []
+    lines: list[str] = []
     line = prefix
     cont_prefix = " " * 15
     for tok in tokens:
@@ -121,7 +124,7 @@ def wrap_code_line(indent_col, text):
     return lines
 
 
-def convert_lines(lines):
+def convert_lines(lines: Iterable[str]) -> list[str]:
     """Convert free-format COBOL source lines into strict fixed-80 lines.
 
     Args:
@@ -130,7 +133,7 @@ def convert_lines(lines):
     Returns:
         List of converted fixed-format COBOL lines without trailing newlines.
     """
-    out = []
+    out: list[str] = []
     for raw in lines:
         line = raw.rstrip("\r\n")
         stripped = line.strip()
@@ -144,8 +147,8 @@ def convert_lines(lines):
             continue
 
         code_part = stripped
-        comment_part = None
-        in_q = None
+        comment_part: str | None = None
+        in_q: str | None = None
         for idx in range(len(stripped) - 1):
             ch = stripped[idx]
             if in_q:
@@ -174,7 +177,7 @@ def convert_lines(lines):
     return out
 
 
-def verify_fixed_file(path):
+def verify_fixed_file(path: str | os.PathLike[str]) -> list[str]:
     """Verify strict 72/80-column fixed-format compliance on a single file.
 
     Args:
@@ -183,7 +186,7 @@ def verify_fixed_file(path):
     Returns:
         List of human-readable violation strings (empty when compliant).
     """
-    errors = []
+    errors: list[str] = []
     with open(path, "r", encoding="utf-8") as fp:
         for lineno, raw in enumerate(fp, 1):
             line = raw.rstrip("\r\n")
@@ -202,7 +205,7 @@ def verify_fixed_file(path):
     return errors
 
 
-def main():
+def main() -> int:
     """CLI entry point for free_to_fixed80.py.
 
     Returns:
@@ -219,7 +222,7 @@ def main():
     args = parser.parse_args()
 
     if args.verify:
-        all_errs = []
+        all_errs: list[str] = []
         for target in args.verify:
             if os.path.isdir(target):
                 for root, _, files in os.walk(target):

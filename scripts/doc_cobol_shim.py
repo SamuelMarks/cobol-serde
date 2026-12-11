@@ -7,14 +7,20 @@
 JSON so `src/generated/` passes `doxygen Doxyfile.in` (`WARN_AS_ERROR=YES`).
 """
 
+from __future__ import annotations
+
 import argparse
 import json
+import os
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 
-def load_ir_docs(ir_path):
+def load_ir_docs(
+    ir_path: str | os.PathLike[str],
+) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     """Build lookup tables for struct and field docstrings from FFI IR JSON.
 
     Args:
@@ -24,8 +30,8 @@ def load_ir_docs(ir_path):
         Tuple ``(struct_docs, field_docs)`` mapping struct/field names to docs.
     """
     data = json.loads(Path(ir_path).read_text(encoding="utf-8"))
-    struct_docs = {}
-    field_docs = {}
+    struct_docs: dict[str, str] = {}
+    field_docs: dict[str, dict[str, str]] = {}
     for node in data.get("nodes", []):
         name = node.get("name")
         if not name:
@@ -33,7 +39,7 @@ def load_ir_docs(ir_path):
         doc = (node.get("doc") or node.get("doc_comment") or "").strip()
         if doc:
             struct_docs[name] = doc
-        fmap = {}
+        fmap: dict[str, str] = {}
         for f in node.get("fields", []):
             fname = f.get("name")
             fdoc = (f.get("doc") or f.get("doc_comment") or "").strip()
@@ -44,7 +50,7 @@ def load_ir_docs(ir_path):
     return struct_docs, field_docs
 
 
-def format_doxygen_brief(text, indent=""):
+def format_doxygen_brief(text: str, indent: str = "") -> str:
     """Format a single-line or multi-line docstring as a Doxygen block.
 
     Args:
@@ -60,7 +66,7 @@ def format_doxygen_brief(text, indent=""):
     return f"{indent}/** @brief {clean} */\n"
 
 
-def prev_is_doc(out):
+def prev_is_doc(out: Sequence[str]) -> bool:
     """Return True if the last non-empty emitted line closes a Doxygen comment.
 
     Args:
@@ -77,7 +83,11 @@ def prev_is_doc(out):
     return False
 
 
-def annotate_shim_header(hdr_text, struct_docs, field_docs):
+def annotate_shim_header(
+    hdr_text: str,
+    struct_docs: dict[str, str],
+    field_docs: dict[str, dict[str, str]],
+) -> str:
     """Inject missing Doxygen comments into a cdd-c COBOL shim header.
 
     Args:
@@ -89,8 +99,8 @@ def annotate_shim_header(hdr_text, struct_docs, field_docs):
         Doxygen-complete shim header text string.
     """
     lines = hdr_text.splitlines(keepends=True)
-    out = []
-    cur_struct = None
+    out: list[str] = []
+    cur_struct: str | None = None
     in_struct = False
 
     guard_re = re.compile(r"^#define\s+(CDD_COBOL_SHIM_[A-Z0-9_]+)\s*$")
@@ -203,7 +213,7 @@ def annotate_shim_header(hdr_text, struct_docs, field_docs):
     return "".join(out)
 
 
-def main():
+def main() -> int:
     """CLI entry point for annotating generated C89 COBOL ABI shim headers.
 
     Returns:

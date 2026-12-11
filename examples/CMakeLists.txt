@@ -36,7 +36,7 @@ if(GnuCOBOL_FOUND)
       endif()
       add_custom_command(
         OUTPUT "${_ex_bin}"
-        COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" ${_ex_args}
+        COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" ${_ex_args}
         DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${SRC_REL}" "${LIB_OBJ}" cobol_serde_ffi
         COMMENT "Building COBOL example ${EX_NAME}"
       )

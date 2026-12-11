@@ -81,7 +81,7 @@ repos:
 
       - id: python-mypy
         name: "4b. mypy (Strict Python Type Check)"
-        entry: mypy --ignore-missing-imports scripts tests/python
+        entry: mypy --strict --ignore-missing-imports scripts tests/python
         language: system
         pass_filenames: false
 

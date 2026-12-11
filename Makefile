@@ -31,7 +31,7 @@ lint: build
 	python3 scripts/check_enum_returns_clang.py -p $(BUILD_DIR) include src
 	python3 scripts/check_no_discard_void_clang.py --no-default-exceptions -p $(BUILD_DIR) include src tests
 	ruff check scripts tests/python
-	mypy --ignore-missing-imports scripts tests/python
+	mypy --strict --ignore-missing-imports scripts tests/python
 	$(BUILD_DIR)/bin/csrd-lint
 
 doc-check: build

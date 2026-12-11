@@ -79,7 +79,7 @@ if(GnuCOBOL_FOUND)
   if(COBOL_SERDE_BUILD_FREE AND EXISTS "${PROJECT_SOURCE_DIR}/cobol/free/cobol_serde_lib.cbl")
     add_custom_command(
       OUTPUT "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_free.o"
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -c -static -free -Wall -Wextra -Werror -Wcall-params
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -c -static -free -Wall -Wextra -Werror -Wcall-params
         -I "${PROJECT_SOURCE_DIR}/copybooks/free"
         -I "${PROJECT_SOURCE_DIR}/generated/free"
         -o "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_free.o"
@@ -96,7 +96,7 @@ if(GnuCOBOL_FOUND)
   if(COBOL_SERDE_BUILD_FIXED AND EXISTS "${PROJECT_SOURCE_DIR}/cobol/fixed/cobol_serde_lib.cbl")
     add_custom_command(
       OUTPUT "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_fixed.o"
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -c -static -fixed -Wall -Wextra -Werror -Wcolumn-overflow -Wcall-params
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -c -static -fixed -Wall -Wextra -Werror -Wcolumn-overflow -Wcall-params
         -I "${PROJECT_SOURCE_DIR}/copybooks/fixed"
         -I "${PROJECT_SOURCE_DIR}/generated/fixed"
         -o "${COBOL_SERDE_MOD_DIR}/cobol_serde_lib_fixed.o"
@@ -150,7 +150,7 @@ if(GnuCOBOL_FOUND)
         endif()
         add_custom_command(
           OUTPUT "${_tool_out}"
-          COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" ${_tool_args}
+          COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" ${_tool_args}
           DEPENDS ${_tool_deps}
           COMMENT "Building self-hosted COBOL quality tool ${BIN_NAME}"
         )

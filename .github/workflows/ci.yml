@@ -1,28 +1,36 @@
 # @file .github/workflows/ci.yml
-# @brief Multi-OS, Multi-Compiler Continuous Integration pipeline verifying
-# strict ISO C89, all 10 COBOL standards (COBOL-60..COBOL-2023), IBM/MF strict
-# syntax, 8 runnable examples, cdd-c FFI zero-drift, 100% doc coverage, and
-# 100% function/line/branch test coverage + ASan/UBSan + Valgrind cleanly.
+# @brief Multi-OS, Multi-Compiler Continuous Integration & Release pipeline
+# verifying strict ISO C89, all 10 COBOL standards (COBOL-60..COBOL-2023),
+# IBM/MF strict syntax, 8 runnable examples, cdd-c FFI zero-drift, 100% doc
+# coverage, 100% function/line/branch test coverage, ASan/UBSan, Valgrind, and
+# tag-gated multi-platform GitHub Releases.
 
 name: cobol-serde CI
 
 on:
   push:
     branches: [master, main]
+    tags: ["v*"]
   pull_request:
     branches: [master, main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag name (e.g. v0.1.0) for manual release packaging dry-run"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   # ============================================================================
-  # 1. Linux (GCC & Clang) — Build, 10-Era, Lint, FFI Zero-Drift, Docs,
+  # 1. Linux (GCC & Clang) — Hygiene, Build, 10-Era, Lint, FFI Zero-Drift, Docs,
   #    100% Function/Line/Branch Coverage, ASan+UBSan, Valgrind, Shared Libs
   # ============================================================================
   ubuntu-verify:
@@ -43,16 +51,78 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build clang clang-format cppcheck \
-            doxygen gnucobol valgrind shellcheck python3-venv python3-pip
+            doxygen gnucobol jq valgrind shellcheck yamllint python3-venv python3-pip
           python3 -m venv "$RUNNER_TEMP/ci-venv"
           "$RUNNER_TEMP/ci-venv/bin/python" -m pip install --upgrade pip \
             libclang pytest coverage gcovr ruff mypy
           echo "$RUNNER_TEMP/ci-venv/bin" >> "$GITHUB_PATH"
 
-      - name: Format, ShellCheck & Strict 72-Column Fixed-80 Margin Check
+      - name: Repo Hygiene, Format, YAML, JSON, Markdown Links, ShellCheck & Fixed-80 Margins
         if: matrix.cc == 'gcc'
         run: |
           set -euo pipefail
+          EMPTY_TREE="$(git hash-object -t tree /dev/null)"
+          git diff --check "$EMPTY_TREE" HEAD
+          yamllint -d "{extends: default, rules: {document-start: disable, line-length: disable, truthy: {check-keys: false}}}" \
+            .pre-commit-config.yaml .github/workflows/
+          while IFS= read -r jf; do
+            [ -z "$jf" ] && continue
+            jq empty "$jf"
+          done < <(git ls-files '*.json')
+          python3 - <<'PY'
+          import glob
+          import os
+          import re
+          import sys
+
+          def gh_slug(text: str) -> str:
+              s = re.sub(r"`", "", text.strip())
+              s = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", s).lower()
+              s = re.sub(r"[^\w\s-]", "", s)
+              return re.sub(r" ", "-", s)
+
+          md_files = ["README.md", "ARCHITECTURE.md", "USAGE.md"] + sorted(glob.glob("docs/*.md"))
+          errors = []
+          for fname in md_files:
+              base_dir = os.path.dirname(fname) or "."
+              with open(fname, "r", encoding="utf-8") as fh:
+                  lines = fh.read().splitlines()
+              slugs = set()
+              in_code = False
+              for line in lines:
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if not in_code:
+                      m = re.match(r"^#{1,6}\s+(.+)$", line)
+                      if m:
+                          slugs.add(gh_slug(m.group(1)))
+              if in_code:
+                  errors.append(f"{fname}: unclosed fenced code block")
+              in_code = False
+              for idx, line in enumerate(lines, 1):
+                  if line.strip().startswith("```"):
+                      in_code = not in_code
+                      continue
+                  if in_code:
+                      continue
+                  for m in re.finditer(r"!?\[([^\]]*)\]\(([^)]+)\)", line):
+                      target = m.group(2).strip()
+                      if target.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      if target.startswith("#"):
+                          if target[1:] not in slugs:
+                              errors.append(f"{fname}:{idx}: broken anchor {target}")
+                      else:
+                          path_part = target.partition("#")[0]
+                          resolved = os.path.normpath(os.path.join(base_dir, path_part))
+                          if not os.path.exists(resolved) and not os.path.exists(path_part):
+                              errors.append(f"{fname}:{idx}: missing path {target}")
+          if errors:
+              for err in errors:
+                  print(f"ERROR: {err}", file=sys.stderr)
+              sys.exit(1)
+          PY
           python3 scripts/format_code.py --check
           shellcheck --severity=warning scripts/*.sh
           python3 scripts/free_to_fixed80.py --verify \
@@ -71,7 +141,7 @@ jobs:
           set -euo pipefail
           ./scripts/generate_bindings.sh --check
 
-      - name: Configure, Build & Run Full CTest Suite (Static + Shared + 10-Era + IBM/MF + 8 Examples)
+      - name: Configure, Build, Install & Run Full CTest Suite (Static + Shared + 10-Era + IBM/MF + 8 Examples)
         env:
           CC: ${{ matrix.cc }}
         run: |
@@ -79,11 +149,12 @@ jobs:
           cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCOBOL_SERDE_STRICT_LINT=ON
           cmake --build build -j4
           ctest --test-dir build --output-on-failure
+          cmake --install build --prefix build-stage
           cmake -S . -B build-shared -DBUILD_SHARED_LIBS=ON -DCOBOL_SERDE_STRICT_LINT=ON
           cmake --build build-shared -j4
           ctest --test-dir build-shared --output-on-failure
 
-      - name: Static Analysis, Enum-Return & No-Discard-(void) Gates, and 100% Doc Coverage
+      - name: Static Analysis, Strong-Type AST, Strict Python Types, and 100% Doc Coverage
         if: matrix.cc == 'gcc'
         run: |
           set -euo pipefail
@@ -95,7 +166,8 @@ jobs:
           python3 scripts/check_c_docs.py
           python3 scripts/check_py_docs.py
           ruff check scripts tests/python
-          mypy --ignore-missing-imports scripts tests/python
+          ruff format --check scripts tests/python
+          mypy --strict --ignore-missing-imports scripts tests/python
           python3 -m pytest -q tests/python
           build/bin/csrd-doc-check
           python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
@@ -165,13 +237,20 @@ jobs:
           python3 scripts/format_code.py --check
           shellcheck --severity=warning scripts/*.sh
           ./scripts/generate_bindings.sh --check
-          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCOBOL_SERDE_STRICT_LINT=ON
           cmake --build build -j4
           ctest --test-dir build --output-on-failure
+          cmake --install build --prefix build-stage
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability \
+            --std=c89 --suppressions-list=.cppcheck \
+            -I include -I src -I src/generated include src
+          python3 scripts/check_enum_returns_clang.py -p build include src
+          python3 scripts/check_no_discard_void_clang.py --no-default-exceptions -p build include src tests
           python3 scripts/check_c_docs.py
           python3 scripts/check_py_docs.py
           ruff check scripts tests/python
-          mypy --ignore-missing-imports scripts tests/python
+          ruff format --check scripts tests/python
+          mypy --strict --ignore-missing-imports scripts tests/python
           python3 -m pytest -q tests/python
           build/bin/csrd-doc-check
           python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
@@ -209,10 +288,212 @@ jobs:
       - name: Configure, Build & Run Full CTest Suite (LLP64 C89 + 10-Era + 8 Examples)
         run: |
           set -euo pipefail
-          export PATH="$PATH:/c/Program Files/Git/cmd"
+          COB_CFG_WIN="$(cygpath -m "$(dirname "$(command -v cobc)")/../share/gnucobol/config")"
+          export COB_CONFIG_DIR="${COB_CFG_WIN}"
+          export PATH="${PATH}:/c/Program Files/Git/cmd"
           command -v git >/dev/null 2>&1 || pacman -S --noconfirm --needed git
-          cmake -S . -B build -G Ninja
+          cmake -S . -B build -G Ninja -DCOBOL_SERDE_STRICT_LINT=ON
           cmake --build build -j4
-          PATH="$PWD/build/src:$PWD/build:$PATH" COB_LIBRARY_PATH="$PWD/build/src" COB_PRE_LOAD="cobol_serde_ffi" \
+          PATH="${PWD}/build/src:${PWD}/build/bin:${PWD}/build:${PATH}" \
             ctest --test-dir build --output-on-failure
+          PATH="${PWD}/build/src:${PWD}/build/bin:${PATH}" ./build/bin/csrd-doc-check.exe
+          PATH="${PWD}/build/src:${PWD}/build/bin:${PATH}" ./build/bin/csrd-type-check.exe
+          PATH="${PWD}/build/src:${PWD}/build/bin:${PATH}" ./build/bin/csrd-lint.exe
+          cmake --install build --prefix build-stage
+          python3 scripts/check_py_docs.py
           python3 scripts/check_cobol_docs.py copybooks cobol generated tools tests/cobol examples
+
+  # ============================================================================
+  # 4. Multi-Platform Release Packaging & GitHub Releases (on refs/tags/v*)
+  # ============================================================================
+  package-release:
+    name: "Package Release (${{ matrix.os_name }}-${{ matrix.arch }})"
+    needs:
+      - ubuntu-verify
+      - macos-verify
+      - windows-mingw-verify
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_name: linux
+            arch: x86_64
+            runner: ubuntu-24.04
+          - os_name: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - os_name: macos
+            arch: arm64
+            runner: macos-latest
+          - os_name: windows
+            arch: x86_64
+            runner: windows-latest
+    steps:
+      - name: Checkout cobol-serde
+        uses: actions/checkout@v7
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="${INPUT_TAG}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Install Linux release build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build gnucobol python3
+
+      - name: Install macOS release build dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          for pkg in cmake ninja gnucobol; do
+            brew list "$pkg" >/dev/null 2>&1 || brew install "$pkg"
+          done
+
+      - name: Install Windows MSYS2 UCRT64 release build dependencies
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gnucobol
+            mingw-w64-ucrt-x86_64-python
+            zip
+
+      - name: Build & package release archive (Linux & macOS)
+        if: runner.os != 'Windows'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OS_NAME: ${{ matrix.os_name }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          PKG_NAME="cobol-serde-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          STAGE_ROOT="${PWD}/dist/${PKG_NAME}"
+          mkdir -p "${STAGE_ROOT}" "${PWD}/dist/out"
+          cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+            -DCOBOL_SERDE_BUILD_TESTS=OFF -DCOBOL_SERDE_BUILD_EXAMPLES=OFF
+          cmake --build build-rel --parallel 4
+          cmake --install build-rel --prefix "${STAGE_ROOT}"
+          cp README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/"
+          tar -C dist -czf "dist/out/${PKG_NAME}.tar.gz" "${PKG_NAME}"
+          (
+            cd dist/out
+            for asset in *; do
+              [ -f "${asset}" ] || continue
+              if command -v sha256sum >/dev/null 2>&1; then
+                sha256sum "${asset}" > "${asset}.sha256"
+              else
+                shasum -a 256 "${asset}" > "${asset}.sha256"
+              fi
+            done
+          )
+
+      - name: Build & package release archive (Windows MSYS2 UCRT64)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          OS_NAME: ${{ matrix.os_name }}
+          ARCH_NAME: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          COB_CFG_WIN="$(cygpath -m "$(dirname "$(command -v cobc)")/../share/gnucobol/config")"
+          export COB_CONFIG_DIR="${COB_CFG_WIN}"
+          export PATH="${PATH}:/c/Program Files/Git/cmd"
+          command -v git >/dev/null 2>&1 || pacman -S --noconfirm --needed git
+          PKG_NAME="cobol-serde-${TAG}-${OS_NAME}-${ARCH_NAME}"
+          STAGE_ROOT="${PWD}/dist/${PKG_NAME}"
+          mkdir -p "${STAGE_ROOT}" "${PWD}/dist/out"
+          cmake -G Ninja -S . -B build-rel -DCMAKE_BUILD_TYPE=Release \
+            -DCOBOL_SERDE_BUILD_TESTS=OFF -DCOBOL_SERDE_BUILD_EXAMPLES=OFF
+          cmake --build build-rel --parallel 4
+          cmake --install build-rel --prefix "${STAGE_ROOT}"
+          cp README.md ARCHITECTURE.md USAGE.md LICENSE-APACHE LICENSE-MIT "${STAGE_ROOT}/"
+          (
+            cd dist
+            zip -rq "out/${PKG_NAME}.zip" "${PKG_NAME}"
+          )
+          (
+            cd dist/out
+            for asset in *; do
+              [ -f "${asset}" ] || continue
+              sha256sum "${asset}" > "${asset}.sha256"
+            done
+          )
+
+      - name: Upload staged release artifacts (${{ matrix.os_name }}-${{ matrix.arch }})
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: dist/out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: "Publish GitHub Release"
+    needs:
+      - package-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify per-file checksums & generate consolidated SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -c ./*.sha256
+          rm -f SHA256SUMS.txt
+          for asset in *; do
+            case "${asset}" in
+              *.sha256|SHA256SUMS.txt) continue ;;
+            esac
+            if [ -f "${asset}" ]; then
+              sha256sum "${asset}" >> SHA256SUMS.txt
+            fi
+          done
+          sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
+
+      - name: Publish release assets to GitHub Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "cobol-serde ${{ github.ref_name }}"
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/cobol-serde-*
+            release-assets/*.sha256
+            release-assets/SHA256SUMS.txt

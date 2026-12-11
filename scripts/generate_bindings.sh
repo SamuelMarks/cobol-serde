@@ -22,12 +22,15 @@ find_built_cdd_c() {
   fi
 }
 
-CDD_BIN="${COBOL_SERDE_CDD_C_BIN:-}"
+CDD_BIN="${COBOL_SERDE_CDD_C_BIN:-${CDD_C_BIN:-}}"
 if [ -z "$CDD_BIN" ]; then
   CDD_BIN="$(find_built_cdd_c "$ROOT_DIR/$BUILD_DIR")"
 fi
 if [ -z "$CDD_BIN" ] && [ -x "$ROOT_DIR/../cdd-c/bin/cdd-c" ]; then
   CDD_BIN="$ROOT_DIR/../cdd-c/bin/cdd-c"
+fi
+if [ -z "$CDD_BIN" ] && [ -x "$ROOT_DIR/../../cdd-c/bin/cdd-c" ]; then
+  CDD_BIN="$ROOT_DIR/../../cdd-c/bin/cdd-c"
 fi
 if [ -z "$CDD_BIN" ] && command -v cdd-c >/dev/null 2>&1; then
   CDD_BIN="$(command -v cdd-c)"
@@ -91,6 +94,20 @@ python3 "$ROOT_DIR/scripts/free_to_fixed80.py" \
 python3 "$ROOT_DIR/scripts/free_to_fixed80.py" \
   -i "$WORK_DIR/generated/free/cobol_serde_test.cbl" \
   -o "$WORK_DIR/generated/fixed/cobol_serde_test.cbl"
+
+# Normalize trailing EOF blank lines so git diff --check stays clean
+python3 - "$WORK_DIR/generated/free" "$WORK_DIR/generated/fixed" "$WORK_DIR/src/generated" <<'PY'
+import pathlib
+import sys
+
+for d in sys.argv[1:]:
+    for p in pathlib.Path(d).iterdir():
+        if p.is_file():
+            data = p.read_bytes()
+            trimmed = data.rstrip(b"\r\n") + b"\n"
+            if trimmed != data:
+                p.write_bytes(trimmed)
+PY
 
 if [ "$CHECK_MODE" -eq 1 ]; then
   diff -ru "$ROOT_DIR/ffi/cobol_serde_ffi.json" "$WORK_DIR/ffi/cobol_serde_ffi.json"

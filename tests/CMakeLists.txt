@@ -74,7 +74,7 @@ if(GnuCOBOL_FOUND)
       endif()
       add_custom_command(
         OUTPUT "${_out_bin}"
-        COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" ${_cobc_args}
+        COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" ${_cobc_args}
         DEPENDS ${_deps}
         COMMENT "Building COBOL test ${TEST_NAME}"
       )
@@ -155,7 +155,7 @@ if(GnuCOBOL_FOUND)
       "    GOBACK.\n"
     )
     execute_process(
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -free -Wall -Wextra -Werror "${_csrd_pic_u_probe}"
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -free -Wall -Wextra -Werror "${_csrd_pic_u_probe}"
       RESULT_VARIABLE _csrd_pic_u_rc
       OUTPUT_QUIET ERROR_QUIET
     )
@@ -164,7 +164,7 @@ if(GnuCOBOL_FOUND)
       list(APPEND _csrd_era2023_flags "-DCSRD-NATIVE-PIC-U")
     endif()
     execute_process(
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" --info
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" --info
       RESULT_VARIABLE _csrd_cobc_info_rc
       OUTPUT_VARIABLE _csrd_cobc_info_out
       ERROR_QUIET
@@ -227,7 +227,7 @@ if(GnuCOBOL_FOUND)
     endif()
     add_custom_command(
       OUTPUT "${_ttools_bin}"
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" ${_ttools_args}
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" ${_ttools_args}
       DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/cobol/TTOOLS.cbl"
         "${PROJECT_SOURCE_DIR}/tools/CSRDDOCC.cbl"
@@ -251,29 +251,29 @@ if(GnuCOBOL_FOUND)
       list(APPEND _ibm_mf_files "${CMAKE_CURRENT_SOURCE_DIR}/cobol/test_e2e_fixed.cbl")
     endif()
     add_test(NAME cobol_ibm_strict_syntax
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=ibm-strict -Wall -Wextra -Werror
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=ibm-strict -Wall -Wextra -Werror
         -I "${PROJECT_SOURCE_DIR}/copybooks/fixed"
         ${_ibm_mf_files}
     )
     add_test(NAME cobol_mf_strict_syntax
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=mf-strict -Wall -Wextra -Werror
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=mf-strict -Wall -Wextra -Werror
         -I "${PROJECT_SOURCE_DIR}/copybooks/fixed"
         ${_ibm_mf_files}
     )
     add_test(NAME cobol_ansi85_strict_syntax
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=cobol85 -Wall -Wextra -Werror
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=cobol85 -Wall -Wextra -Werror
         -I "${PROJECT_SOURCE_DIR}/copybooks/era"
         "${PROJECT_SOURCE_DIR}/cobol/era/cobol85/csrd_era85.cbl"
     )
     add_test(NAME cobol_iso2002_strict_syntax
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=cobol2002 -Wall -Wextra -Werror
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -fixed -std=cobol2002 -Wall -Wextra -Werror
         -I "${PROJECT_SOURCE_DIR}/copybooks/era"
         "${PROJECT_SOURCE_DIR}/cobol/era/cobol2002/csrd_era2002.cbl"
     )
   endif()
   if(COBOL_SERDE_BUILD_FREE AND EXISTS "${PROJECT_SOURCE_DIR}/cobol/era/cobol2014/csrd_era2014.cbl")
     add_test(NAME cobol_iso2014_strict_syntax
-      COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -free -std=cobol2014 -Wall -Wextra -Werror
+      COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" -fsyntax-only -free -std=cobol2014 -Wall -Wextra -Werror
         -I "${PROJECT_SOURCE_DIR}/copybooks/free"
         -I "${PROJECT_SOURCE_DIR}/copybooks/era"
         "${PROJECT_SOURCE_DIR}/cobol/era/cobol2014/csrd_era2014.cbl"

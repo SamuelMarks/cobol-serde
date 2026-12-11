@@ -6,18 +6,34 @@
 normalized FFI IR JSON schema for consumption by `cdd-c bind -l cobol`.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
 import re
 import sys
+from typing import Any
 
 from clang.cindex import Config, CursorKind, Index, TypeKind
 
+__all__ = [
+    "Config",
+    "CursorKind",
+    "Index",
+    "TypeKind",
+    "clean_doc",
+    "configure_libclang",
+    "extract_ir",
+    "extract_param_intents",
+    "main",
+    "map_clang_type",
+]
 
-def configure_libclang():
+
+def configure_libclang() -> None:
     """Locate libclang shared library across macOS, Linux, and custom envs."""
-    candidates = []
+    candidates: list[str] = []
     if os.environ.get("LIBCLANG_PATH"):
         candidates.append(os.environ["LIBCLANG_PATH"])
     candidates.extend(
@@ -78,7 +94,7 @@ MACRO_INT = 1
 MACRO_STRING = 3
 
 
-def clean_doc(raw_comment):
+def clean_doc(raw_comment: str | None) -> str | None:
     """Strip C Doxygen comment delimiters into clean multi-line prose.
 
     Args:
@@ -89,7 +105,7 @@ def clean_doc(raw_comment):
     """
     if not raw_comment:
         return None
-    lines = []
+    lines: list[str] = []
     for line in raw_comment.splitlines():
         s = line.strip()
         if s.startswith("/**<"):
@@ -105,7 +121,9 @@ def clean_doc(raw_comment):
     return "\n".join(lines) if lines else None
 
 
-def map_clang_type(ctype, known_structs, known_enums):
+def map_clang_type(
+    ctype: Any, known_structs: set[str], known_enums: set[str]
+) -> dict[str, Any]:
     """Map a libclang Type into a cdd_ffi_type_t dictionary.
 
     Args:
@@ -190,7 +208,7 @@ def map_clang_type(ctype, known_structs, known_enums):
     }
 
 
-def extract_param_intents(raw_doc):
+def extract_param_intents(raw_doc: str | None) -> dict[str, int]:
     """Parse @param[in|out|in,out] annotations from a function docstring.
 
     Args:
@@ -199,7 +217,7 @@ def extract_param_intents(raw_doc):
     Returns:
         Mapping from parameter name to ``INTENT_*`` integer code.
     """
-    intents = {}
+    intents: dict[str, int] = {}
     if not raw_doc:
         return intents
     for m in re.finditer(
@@ -215,7 +233,7 @@ def extract_param_intents(raw_doc):
     return intents
 
 
-def extract_ir(header_path, include_dir):
+def extract_ir(header_path: str, include_dir: str) -> dict[str, list[dict[str, Any]]]:
     """Extract normalized cdd-c FFI IR dictionary from cobol-serde headers.
 
     Args:
@@ -233,12 +251,12 @@ def extract_ir(header_path, include_dir):
     )
     inc_abs = os.path.abspath(include_dir)
 
-    nodes = []
-    known_structs = set()
-    known_enums = set()
-    seen_funcs = set()
-    seen_structs = set()
-    seen_enums = set()
+    nodes: list[dict[str, Any]] = []
+    known_structs: set[str] = set()
+    known_enums: set[str] = set()
+    seen_funcs: set[str] = set()
+    seen_structs: set[str] = set()
+    seen_enums: set[str] = set()
 
     macro_defs = [
         (
@@ -301,7 +319,7 @@ def extract_ir(header_path, include_dir):
             if ename and ename not in seen_enums:
                 seen_enums.add(ename)
                 known_enums.add(ename)
-                variants = []
+                variants: list[dict[str, Any]] = []
                 for child in cur.get_children():
                     if child.kind == CursorKind.ENUM_CONSTANT_DECL:
                         vstr = str(child.enum_value)
@@ -329,7 +347,7 @@ def extract_ir(header_path, include_dir):
             if cur.is_definition():
                 seen_structs.add(sname)
                 known_structs.add(sname)
-                fields = []
+                fields: list[dict[str, Any]] = []
                 for fld in cur.get_children():
                     if fld.kind == CursorKind.FIELD_DECL:
                         fields.append(
@@ -374,7 +392,7 @@ def extract_ir(header_path, include_dir):
                 continue
             seen_funcs.add(fname)
             intents = extract_param_intents(cur.raw_comment)
-            params = []
+            params: list[dict[str, Any]] = []
             for arg in cur.get_arguments():
                 aname = arg.spelling or f"arg_{len(params)}"
                 atype = map_clang_type(arg.type, known_structs, known_enums)
@@ -408,7 +426,7 @@ def extract_ir(header_path, include_dir):
     return {"nodes": nodes}
 
 
-def main():
+def main() -> int:
     """CLI entry point for header_to_cdd_ir.py.
 
     Returns:

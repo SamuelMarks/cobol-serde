@@ -58,8 +58,23 @@ find_library(GNUCOBOL_LIBRARY
 )
 
 if(GNUCOBOL_COBC_EXECUTABLE)
+    if(WIN32)
+        if(DEFINED ENV{COB_CONFIG_DIR} AND EXISTS "$ENV{COB_CONFIG_DIR}/default.conf")
+            file(TO_CMAKE_PATH "$ENV{COB_CONFIG_DIR}" GNUCOBOL_CONFIG_DIR)
+        else()
+            get_filename_component(_cobc_bin_dir "${GNUCOBOL_COBC_EXECUTABLE}" DIRECTORY)
+            get_filename_component(_cobc_cfg_cand "${_cobc_bin_dir}/../share/gnucobol/config" REALPATH)
+            if(EXISTS "${_cobc_cfg_cand}/default.conf")
+                file(TO_CMAKE_PATH "${_cobc_cfg_cand}" GNUCOBOL_CONFIG_DIR)
+                set(ENV{COB_CONFIG_DIR} "${GNUCOBOL_CONFIG_DIR}")
+            endif()
+        endif()
+        if(GNUCOBOL_CONFIG_DIR)
+            set(GNUCOBOL_COBC_ENV_PREFIX "${CMAKE_COMMAND}" -E env "COB_CONFIG_DIR=${GNUCOBOL_CONFIG_DIR}")
+        endif()
+    endif()
     execute_process(
-        COMMAND "${GNUCOBOL_COBC_EXECUTABLE}" --version
+        COMMAND ${GNUCOBOL_COBC_ENV_PREFIX} "${GNUCOBOL_COBC_EXECUTABLE}" --version
         OUTPUT_VARIABLE _cobc_ver_out
         ERROR_QUIET
         OUTPUT_STRIP_TRAILING_WHITESPACE
